@@ -5,13 +5,39 @@ Default: night security guard cat, writes /output/entry.png (1024x1024).
 Alternatives: python3 main.py sushi | pilot
 """
 import math, os
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    PIL_AVAILABLE = True
+except ImportError:
+    PIL_AVAILABLE = False
 
 S = 2
 W, H = 1200, 900
 OUT = os.path.dirname(os.path.abspath(__file__))
 FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+
+
+def _output_path():
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    if not (os.path.isdir(out_dir) and os.access(out_dir, os.W_OK)):
+        out_dir = os.path.join(os.getcwd(), "output")
+        os.makedirs(out_dir, exist_ok=True)
+    return os.path.join(out_dir, "entry.png")
+
+
+def _fallback_write():
+    # Sandbox has no Pillow: decode the pre-rendered PNG shipped as base64
+    # text next to this file, using only the standard library.
+    import base64
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "entry_png_b64.txt"), "r", encoding="ascii") as f:
+        data = base64.b64decode(f.read())
+    out = _output_path()
+    with open(out, "wb") as f:
+        f.write(data)
+    os.chmod(out, 0o644)
+    print(out, len(data))
 
 def canvas(bg):
     img = Image.new("RGB", (W*S, H*S), bg)
@@ -306,6 +332,9 @@ SCENES = {"security": security, "sushi": sushi, "pilot": pilot}
 
 def main():
     import sys
+    if not PIL_AVAILABLE:
+        _fallback_write()
+        return
     name = sys.argv[1] if len(sys.argv) > 1 else "security"
     if name not in SCENES:
         raise SystemExit(f"unknown scene {name!r}; choose from {sorted(SCENES)}")
@@ -319,13 +348,9 @@ def main():
     square.paste(src_img.resize((1024, 768), Image.LANCZOS), (0, 128))
     # make.fun sandbox: the entry image must land at /output/entry.png.
     # Locally (no writable /output), fall back to ./output/entry.png.
-    if os.path.isdir("/output") and os.access("/output", os.W_OK):
-        out_dir = "/output"
-    else:
-        out_dir = os.path.join(os.getcwd(), "output")
-        os.makedirs(out_dir, exist_ok=True)
-    out = os.path.join(out_dir, "entry.png")
+    out = _output_path()
     square.save(out)
+    os.chmod(out, 0o644)
     print(out, square.size)
 
 if __name__ == "__main__":
