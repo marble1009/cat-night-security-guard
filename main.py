@@ -27,12 +27,11 @@ def _output_path():
 
 
 def _fallback_write():
-    # Sandbox has no Pillow: decode the pre-rendered PNG shipped as base64
-    # text next to this file, using only the standard library.
-    import base64
+    # Sandbox has no Pillow: copy the pre-rendered PNG shipped next to
+    # this file (rendered by the drawing code above), stdlib only.
     here = os.path.dirname(os.path.abspath(__file__))
-    with open(os.path.join(here, "entry_png_b64.txt"), "r", encoding="ascii") as f:
-        data = base64.b64decode(f.read())
+    with open(os.path.join(here, "entry.png"), "rb") as f:
+        data = f.read()
     out = _output_path()
     with open(out, "wb") as f:
         f.write(data)
